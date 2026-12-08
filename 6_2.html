@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>中五數學 §6.2 概率加法定律 — 互動教學與模擬器</title>
+    <!-- 載入 Tailwind CSS 以便快速建立高對比度響應式介面 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 基礎字體設定：優先使用清晰繁體中文字型，適合大屏幕投影 */
+        body {
+            font-family: "PingFang HK", "Microsoft JhengHei", "Noto Sans TC", "Inter", sans-serif;
+            background-color: #f1f5f9;
+            color: #0f172a;
+        }
+
+        /* 原生 HTML 分數排版（無需外部 MathJax CDN，100% 離線防防火牆阻擋） */
+        .frac {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            vertical-align: middle;
+            margin: 0 0.25rem;
+            font-weight: 700;
+            line-height: 1.1;
+        }
+        .frac .num {
+            border-bottom: 2.5px solid currentColor;
+            padding: 0 0.3rem 0.1rem 0.3rem;
+        }
+        .frac .den {
+            padding: 0.1rem 0.3rem 0 0.3rem;
+        }
+
+        /* 動態溫氏圖平滑過渡動畫 */
+        .venn-circle {
+            transition: cx 0.65s cubic-bezier(0.34, 1.56, 0.64, 1), r 0.65s ease;
+        }
+        .venn-text {
+            transition: x 0.65s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.4s ease;
+        }
+
+        /* 球員被抽中時的跳出動畫 */
+        @keyframes popHighlight {
+            0% { transform: scale(1); }
+            45% { transform: scale(1.08) translateY(-6px); }
+            100% { transform: scale(1.04) translateY(-4px); }
+        }
+        .player-picked {
+            animation: popHighlight 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+            box-shadow: 0 12px 24px -6px rgba(37, 99, 235, 0.45);
+        }
+
+        /* 錯誤警告脈動效果 */
+        @keyframes pulseBorder {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.4); }
+            50% { box-shadow: 0 0 0 8px rgba(225, 29, 72, 0); }
+        }
+        .trap-pulse {
+            animation: pulseBorder 1.8s infinite;
+        }
+
+        /* 扣除重疊按鈕高亮 */
+        .deduct-flash {
+            transition: all 0.4s ease;
+        }
+
+        /* 自訂滑桿外觀，方便觸控或滑鼠精準拖曳 */
+        input[type="range"] {
+            height: 8px;
+            border-radius: 9999px;
+            accent-color: #2563eb;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- ==================== 頂部導覽列 ==================== -->
+    <header class="bg-slate-900 text-white shadow-lg sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-col md:flex-row items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-2xl shadow-md">
+                    ⚽
+                </div>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight leading-tight">
+                        中五數學 §6.2 概率加法定律
+                    </h1>
+                    <p class="text-xs sm:text-sm text-slate-300 font-medium">
+                        《少林足球》互動教學與大數定律模擬器（大屏幕公開課專用）
+                    </p>
+                </div>
+            </div>
+
+            <!-- 兩個主要分頁切換按鈕 -->
+            <nav class="flex bg-slate-800 p-1.5 rounded-xl border border-slate-700 w-full md:w-auto">
+                <button id="tabBtn1" onclick="switchTab(1)"
+                    class="flex-1 md:flex-none px-5 py-2.5 rounded-lg text-sm sm:text-base font-bold transition-all bg-blue-600 text-white shadow-md">
+                    🔵 分頁一：動態溫氏圖
+                </button>
+                <button id="tabBtn2" onclick="switchTab(2)"
+                    class="flex-1 md:flex-none px-5 py-2.5 rounded-lg text-sm sm:text-base font-bold transition-all text-slate-300 hover:text-white hover:bg-slate-700">
+                    🎲 分頁二：10,000 次抽隊模擬器
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- ==================== 主內容區 ==================== -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5">
+
+        <!-- ========================================================= -->
+        <!-- 分頁一：動態溫氏圖（互斥 vs 非互斥事件）                     -->
+        <!-- ========================================================= -->
+        <section id="tab1" class="space-y-5">
+
+            <!-- 一鍵預設情境列 -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+                <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
+                    <span class="text-sm font-extrabold uppercase tracking-wider text-slate-500">
+                        📌 課堂一鍵預設情境
+                    </span>
+                    <span id="presetDesc" class="text-sm sm:text-base font-bold text-blue-700 bg-blue-50 px-3 py-1 rounded-full border border-blue-200">
+                        請選擇課堂情境
+                    </span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                    <button onclick="applyPreset(1)" id="presetBtn1" class="preset-btn text-left p-3 rounded-xl border-2 border-slate-200 hover:border-blue-500 hover:bg-blue-50 transition-all">
+                        <div class="text-xs font-bold text-emerald-700 bg-emerald-100 inline-block px-2 py-0.5 rounded-md mb-1">互斥｜引入</div>
+                        <div class="font-bold text-slate-900 text-sm">1. 三師兄拋硬幣</div>
+                        <div class="text-xs text-slate-500 mt-0.5">公(1) vs 字(1)，總數 2</div>
+                    </button>
+                    <button onclick="applyPreset(2)" id="presetBtn2" class="preset-btn text-left p-3 rounded-xl border-2 border-slate-200 hover:border-blue-500 hover:bg-blue-50 transition-all">
+                        <div class="text-xs font-bold text-emerald-700 bg-emerald-100 inline-block px-2 py-0.5 rounded-md mb-1">互斥｜★ 基礎題</div>
+                        <div class="font-bold text-slate-900 text-sm">2. 10 人抽 3 人</div>
+                        <div class="text-xs text-slate-500 mt-0.5">3師兄(20) vs 2師兄(60)</div>
+                    </button>
+                    <button onclick="applyPreset(3)" id="presetBtn3" class="preset-btn text-left p-3 rounded-xl border-2 border-slate-200 hover:border-rose-500 hover:bg-rose-50 transition-all">
+                        <div class="text-xs font-bold text-rose-700 bg-rose-100 inline-block px-2 py-0.5 rounded-md mb-1">非互斥｜預習陷阱</div>
+                        <div class="font-bold text-slate-900 text-sm">3. 師兄弟 vs 射門</div>
+                        <div class="text-xs text-slate-500 mt-0.5">6 + 5 = 11 > 10（重疊 3）</div>
+                    </button>
+                    <button onclick="applyPreset(4)" id="presetBtn4" class="preset-btn text-left p-3 rounded-xl border-2 border-slate-200 hover:border-blue-500 hover:bg-blue-50 transition-all">
+                        <div class="text-xs font-bold text-purple-700 bg-purple-100 inline-block px-2 py-0.5 rounded-md mb-1">非互斥｜★★ 核心題</div>
+                        <div class="font-bold text-slate-900 text-sm">4. 8 人抽 3 人正選</div>
+                        <div class="text-xs text-slate-500 mt-0.5">阿星(21) vs 三師兄(21)</div>
+                    </button>
+                    <button onclick="applyPreset(5)" id="presetBtn5" class="preset-btn text-left p-3 rounded-xl border-2 border-slate-200 hover:border-blue-500 hover:bg-blue-50 transition-all">
+                        <div class="text-xs font-bold text-purple-700 bg-purple-100 inline-block px-2 py-0.5 rounded-md mb-1">非互斥｜Exit Ticket</div>
+                        <div class="font-bold text-slate-900 text-sm">5. 1 至 20 抽數字</div>
+                        <div class="text-xs text-slate-500 mt-0.5">4的倍數(5) vs 6的倍數(3)</div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 預習題 2 專屬錯誤警告橫幅（當「顯示未扣重疊」開啟且有重疊時顯示） -->
+            <div id="trapBanner" class="hidden bg-rose-50 border-2 border-rose-500 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4 trap-pulse">
+                <div class="flex items-start gap-3">
+                    <span class="text-3xl">⚠️</span>
+                    <div>
+                        <h3 class="text-lg font-extrabold text-rose-800" id="trapTitle">
+                            迷思警告：未扣除重疊區域 E ∩ F！
+                        </h3>
+                        <p class="text-sm sm:text-base text-rose-700 font-semibold mt-0.5" id="trapText">
+                            若直接相加會將重疊部分重複點算兩次！
+                        </p>
+                    </div>
+                </div>
+                <button onclick="deductOverlapAction()"
+                    class="shrink-0 px-6 py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-base shadow-lg transition-transform active:scale-95">
+                    ✂️ 一鍵扣除重疊 E ∩ F
+                </button>
+            </div>
+
+            <!-- 中間區：互動 SVG 溫氏圖 + 滑桿微調面板 -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <!-- 左側 8 欄：SVG 動態溫氏圖 -->
+                <div class="lg:col-span-8 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="text-lg font-extrabold text-slate-800">動態溫氏圖 (Venn Diagram)</span>
+                            <span id="eventTypeBadge" class="px-3.5 py-1 rounded-full text-sm font-extrabold">
+                                互斥事件：E ∩ F = ∅
+                            </span>
+                        </div>
+                        <!-- 開關：顯示未扣重疊的錯誤加總 -->
+                        <label class="inline-flex items-center gap-2.5 cursor-pointer bg-slate-100 px-3.5 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-200 transition">
+                            <input type="checkbox" id="wrongSumToggle" onchange="toggleWrongSum()" class="w-5 h-5 rounded accent-rose-600 cursor-pointer">
+                            <span class="text-sm font-bold text-slate-800">顯示未扣重疊的錯誤加總</span>
+                        </label>
+                    </div>
+
+                    <!-- SVG 畫布 -->
+                    <div class="relative w-full bg-slate-50 rounded-xl border-2 border-slate-300 overflow-hidden flex-1 flex items-center justify-center min-h-[300px]">
+                        <svg id="vennSvg" viewBox="0 0 640 340" class="w-full h-auto max-h-[340px] select-none">
+                            <defs>
+                                <!-- 用於精準高亮兩圓重疊區域的 ClipPath -->
+                                <clipPath id="clipE">
+                                    <circle id="clipCircleE" class="venn-circle" cx="245" cy="175" r="115" />
+                                </clipPath>
+                            </defs>
+
+                            <!-- 樣本空間外框標籤 -->
+                            <text x="20" y="34" font-size="20" font-weight="800" fill="#334155">樣本空間 S</text>
+                            <text id="svgNS" x="620" y="34" text-anchor="end" font-size="20" font-weight="800" fill="#0f172a">n(S) = 56</text>
+
+                            <!-- 圓 E (藍色) -->
+                            <circle id="circleE" class="venn-circle" cx="245" cy="175" r="115"
+                                fill="#3b82f6" fill-opacity="0.28" stroke="#1d4ed8" stroke-width="4" />
+
+                            <!-- 圓 F (琥珀色) -->
+                            <circle id="circleF" class="venn-circle" cx="395" cy="175" r="115"
+                                fill="#f59e0b" fill-opacity="0.30" stroke="#b45309" stroke-width="4" />
+
+                            <!-- 重疊區域 E ∩ F (透過 clipPath 畫出圓 F 在圓 E 內的部分，紫色高亮) -->
+                            <circle id="circleInter" class="venn-circle" cx="395" cy="175" r="115"
+                                clip-path="url(#clipE)" fill="#7c3aed" fill-opacity="0.55" />
+
+                            <!-- 圓外事件標題 -->
+                            <text id="labelEText" class="venn-text" x="190" y="48" text-anchor="middle" font-size="18" font-weight="800" fill="#1e40af">事件 E</text>
+                            <text id="labelFText" class="venn-text" x="450" y="48" text-anchor="middle" font-size="18" font-weight="800" fill="#92400e">事件 F</text>
+
+                            <!-- 只屬於 E 的數值 -->
+                            <text id="valOnlyE" class="venn-text" x="195" y="172" text-anchor="middle" font-size="32" font-weight="900" fill="#1e3a8a">15</text>
+                            <text id="subOnlyE" class="venn-text" x="195" y="198" text-anchor="middle" font-size="14" font-weight="700" fill="#1d4ed8">只屬 E</text>
+
+                            <!-- 只屬於 F 的數值 -->
+                            <text id="valOnlyF" class="venn-text" x="445" y="172" text-anchor="middle" font-size="32" font-weight="900" fill="#78350f">15</text>
+                            <text id="subOnlyF" class="venn-text" x="445" y="198" text-anchor="middle" font-size="14" font-weight="700" fill="#b45309">只屬 F</text>
+
+                            <!-- 重疊區域 E ∩ F 數值 -->
+                            <text id="valInter" class="venn-text" x="320" y="172" text-anchor="middle" font-size="34" font-weight="900" fill="#ffffff">6</text>
+                            <text id="subInter" class="venn-text" x="320" y="198" text-anchor="middle" font-size="14" font-weight="800" fill="#f3e8ff">E ∩ F</text>
+
+                            <!-- 兩圓外部 (E ∪ F)' 數值 -->
+                            <rect x="495" y="286" width="130" height="38" rx="10" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5" />
+                            <text id="valOutside" x="560" y="311" text-anchor="middle" font-size="16" font-weight="800" fill="#334155">外部：20</text>
+                        </svg>
+                    </div>
+                </div>
+
+                <!-- 右側 4 欄：滑桿自由微調 -->
+                <div class="lg:col-span-4 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col justify-between space-y-4">
+                    <div>
+                        <h3 class="text-lg font-extrabold text-slate-800 mb-1">🎛️ 自由微調參數</h3>
+                        <p class="text-xs text-slate-500 mb-4">拖動滑桿觀察兩圓由「重疊」變成「分離」的即時變化</p>
+
+                        <div class="space-y-4">
+                            <!-- 滑桿 n(S) -->
+                            <div>
+                                <div class="flex justify-between text-sm font-bold mb-1">
+                                    <span class="text-slate-700">樣本空間總數 n(S)</span>
+                                    <span id="sliderValS" class="text-slate-900 bg-slate-100 px-2.5 py-0.5 rounded-lg">56</span>
+                                </div>
+                                <input type="range" id="sliderS" min="2" max="150" value="56" oninput="onSliderChange('S')" class="w-full">
+                            </div>
+
+                            <!-- 滑桿 n(E) -->
+                            <div>
+                                <div class="flex justify-between text-sm font-bold mb-1">
+                                    <span class="text-blue-700">事件 E 數目 n(E)</span>
+                                    <span id="sliderValE" class="text-blue-800 bg-blue-50 px-2.5 py-0.5 rounded-lg">21</span>
+                                </div>
+                                <input type="range" id="sliderE" min="0" max="56" value="21" oninput="onSliderChange('E')" class="w-full">
+                            </div>
+
+                            <!-- 滑桿 n(F) -->
+                            <div>
+                                <div class="flex justify-between text-sm font-bold mb-1">
+                                    <span class="text-amber-700">事件 F 數目 n(F)</span>
+                                    <span id="sliderValF" class="text-amber-800 bg-amber-50 px-2.5 py-0.5 rounded-lg">21</span>
+                                </div>
+                                <input type="range" id="sliderF" min="0" max="56" value="21" oninput="onSliderChange('F')" class="w-full">
+                            </div>
+
+                            <!-- 滑桿 n(E ∩ F) -->
+                            <div class="p-3 bg-purple-50 rounded-xl border border-purple-200">
+                                <div class="flex justify-between text-sm font-extrabold mb-1">
+                                    <span class="text-purple-800">重疊數目 n(E ∩ F)</span>
+                                    <span id="sliderValInter" class="text-purple-900 bg-purple-200 px-2.5 py-0.5 rounded-lg">6</span>
+                                </div>
+                                <input type="range" id="sliderInter" min="0" max="21" value="6" oninput="onSliderChange('Inter')" class="w-full">
+                                <div class="flex justify-between text-xs text-purple-600 font-semibold mt-1">
+                                    <span>0（互斥）</span>
+                                    <span>拉大（非互斥）</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 小提示卡 -->
+                    <div class="bg-slate-800 text-white rounded-xl p-3.5 text-sm leading-relaxed">
+                        <div class="font-extrabold text-amber-400 mb-1">💡 課堂核心口訣</div>
+                        先判斷「可否同時發生」：<br>
+                        • 不能同時發生 → <strong>互斥</strong>（直接相加）<br>
+                        • 可以同時發生 → <strong>非互斥</strong>（相加後減重疊）
+                    </div>
+                </div>
+            </div>
+
+            <!-- 下方：左右雙欄對照卡（左欄計數／排列組合，右欄概率加法定律） -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <!-- 左欄：計數／排列組合 -->
+                <div class="bg-white rounded-2xl shadow-sm border-2 border-slate-200 p-5">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+                        <h3 class="text-lg sm:text-xl font-extrabold text-slate-900">
+                            🔢 左欄：計數／排列組合運算
+                        </h3>
+                        <span class="text-xs font-bold bg-slate-100 text-slate-600 px-2.5 py-1 rounded-lg">已有知識</span>
+                    </div>
+                    <div id="leftFormulaBox" class="space-y-3 text-lg sm:text-xl font-bold text-slate-800">
+                        <!-- 由 JS 動態填入 -->
+                    </div>
+                </div>
+
+                <!-- 右欄：概率加法定律 -->
+                <div class="bg-white rounded-2xl shadow-sm border-2 border-blue-300 p-5 relative overflow-hidden">
+                    <div class="flex items-center justify-between border-b border-blue-100 pb-3 mb-4">
+                        <h3 class="text-lg sm:text-xl font-extrabold text-blue-900">
+                            📊 右欄：概率加法定律（兩邊同除以 n(S)）
+                        </h3>
+                        <span class="text-xs font-bold bg-blue-100 text-blue-700 px-2.5 py-1 rounded-lg">本節核心</span>
+                    </div>
+                    <div id="rightFormulaBox" class="space-y-3 text-lg sm:text-xl font-bold text-slate-800">
+                        <!-- 由 JS 動態填入 -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- 分頁二：少林足球 10,000 次隨機抽隊模擬器（驗證 ★★ 題目 2）    -->
+        <!-- ========================================================= -->
+        <section id="tab2" class="hidden space-y-5">
+
+            <!-- 頂部情境說明 + 批量模擬控制列 -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="px-3 py-1 rounded-lg bg-purple-100 text-purple-800 font-extrabold text-sm">驗證 ★★ 題目 2</span>
+                            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">少林足球 8 人隨機抽 3 人正選模擬器</h2>
+                        </div>
+                        <p class="text-sm sm:text-base text-slate-600 font-medium mt-1">
+                            從 6 位師兄弟及 2 位後備（共 8 人）中隨機抽 3 人。目標事件：選出的人選<strong>包含阿星 (A) 或 包含三師兄 (B)</strong>。
+                        </p>
+                    </div>
+
+                    <!-- 模擬按鈕組 -->
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="runSimulation(1)" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm sm:text-base shadow transition active:scale-95">
+                            ⚽ 抽 1 次
+                        </button>
+                        <button onclick="runSimulation(10)" class="px-3.5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm sm:text-base shadow transition active:scale-95">
+                            +10 次
+                        </button>
+                        <button onclick="runSimulation(100)" class="px-3.5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm sm:text-base shadow transition active:scale-95">
+                            +100 次
+                        </button>
+                        <button onclick="runSimulation(1000)" class="px-3.5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-sm sm:text-base shadow transition active:scale-95">
+                            +1,000 次
+                        </button>
+                        <button onclick="runSimulation(10000)" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white font-extrabold text-sm sm:text-base shadow-md transition active:scale-95">
+                            🚀 一鍵模擬 10,000 次
+                        </button>
+                        <button onclick="resetSimulation()" class="px-3.5 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-sm sm:text-base transition active:scale-95">
+                            🔄 重設
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 8 名球員視覺化抽籤區 -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <h3 class="text-base sm:text-lg font-extrabold text-slate-800">👥 8 名候選球員名單（高亮代表最新一次抽出的 3 人正選）</h3>
+                    <div id="lastDrawBadge" class="px-4 py-1.5 rounded-full text-sm sm:text-base font-extrabold bg-slate-100 text-slate-600 border border-slate-200">
+                        尚未開始抽籤，請按「抽 1 次」或批量模擬
+                    </div>
+                </div>
+
+                <!-- 球員卡片網格 -->
+                <div id="playersGrid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
+                    <!-- 由 JS 生成 8 張球員卡 -->
+                </div>
+            </div>
+
+            <!-- 核心儀表板：4 大數據指標 -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+                    <div class="text-sm font-bold text-slate-500">累計模擬次數</div>
+                    <div id="statTotal" class="text-3xl sm:text-4xl font-black text-slate-900 mt-1">0</div>
+                    <div class="text-xs text-slate-400 font-medium mt-1">每次皆為隨機無放回抽 3 人</div>
+                </div>
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+                    <div class="text-sm font-bold text-slate-500">成功次數（含阿星或三師兄）</div>
+                    <div id="statSuccess" class="text-3xl sm:text-4xl font-black text-blue-700 mt-1">0</div>
+                    <div class="text-xs text-blue-600 font-semibold mt-1">A ∪ B 發生次數</div>
+                </div>
+                <div class="bg-blue-50 rounded-2xl shadow-sm border-2 border-blue-300 p-4">
+                    <div class="text-sm font-extrabold text-blue-800">實驗概率 P(A ∪ B)</div>
+                    <div id="statExpProb" class="text-3xl sm:text-4xl font-black text-blue-900 mt-1">—</div>
+                    <div id="statExpPct" class="text-sm font-bold text-blue-700 mt-1">0.00%</div>
+                </div>
+                <div class="bg-rose-50 rounded-2xl shadow-sm border-2 border-rose-300 p-4">
+                    <div class="text-sm font-extrabold text-rose-800">理論概率 vs 誤差</div>
+                    <div class="text-2xl sm:text-3xl font-black text-rose-900 mt-1 flex items-center gap-1.5">
+                        <span class="frac text-xl"><span class="num">9</span><span class="den">14</span></span>
+                        <span class="text-xl sm:text-2xl">≈ 64.29%</span>
+                    </div>
+                    <div id="statError" class="text-sm font-bold text-rose-700 mt-1">目前誤差：—</div>
+                </div>
+            </div>
+
+            <!-- 下方雙欄：大數定律收斂折線圖 + 細項對照表 -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <!-- 左 7 欄：HTML5 Canvas 收斂折線圖 -->
+                <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <h3 class="text-lg font-extrabold text-slate-900">📈 大數定律：實驗概率收斂折線圖</h3>
+                        <div class="flex items-center gap-4 text-xs sm:text-sm font-bold">
+                            <span class="flex items-center gap-1.5 text-blue-700">
+                                <span class="w-4 h-1 bg-blue-600 inline-block rounded"></span> 實驗概率
+                            </span>
+                            <span class="flex items-center gap-1.5 text-rose-600">
+                                <span class="w-4 h-0.5 border-t-2 border-dashed border-rose-600 inline-block"></span> 理論值 (64.29%)
+                            </span>
+                        </div>
+                    </div>
+                    <div class="relative w-full flex-1 min-h-[280px] bg-slate-50 rounded-xl border border-slate-200 p-2">
+                        <canvas id="convergenceCanvas" class="w-full h-full block"></canvas>
+                    </div>
+                </div>
+
+                <!-- 右 5 欄：概率加法定律 & 互補法細項驗證表 -->
+                <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                    <h3 class="text-lg font-extrabold text-slate-900 mb-3">🔍 細項公式即時驗證表</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-sm sm:text-base">
+                            <thead>
+                                <tr class="border-b-2 border-slate-200 text-slate-500 text-xs sm:text-sm">
+                                    <th class="py-2 pr-2">事件項目</th>
+                                    <th class="py-2 px-2 text-right">理論概率</th>
+                                    <th class="py-2 pl-2 text-right">實驗頻率</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 font-bold">
+                                <tr>
+                                    <td class="py-2.5 pr-2 text-blue-800">P(A) 含阿星</td>
+                                    <td class="py-2.5 px-2 text-right text-slate-600">21/56 (37.50%)</td>
+                                    <td id="tblPA" class="py-2.5 pl-2 text-right text-blue-700">—</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 pr-2 text-amber-800">P(B) 含三師兄</td>
+                                    <td class="py-2.5 px-2 text-right text-slate-600">21/56 (37.50%)</td>
+                                    <td id="tblPB" class="py-2.5 pl-2 text-right text-amber-700">—</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 pr-2 text-purple-800">P(A ∩ B) 同時含兩人</td>
+                                    <td class="py-2.5 px-2 text-right text-slate-600">6/56 (10.71%)</td>
+                                    <td id="tblPAB" class="py-2.5 pl-2 text-right text-purple-700">—</td>
+                                </tr>
+                                <tr class="bg-blue-50">
+                                    <td class="py-3 pr-2 text-blue-900 font-extrabold">
+                                        加法定律驗證<br>
+                                        <span class="text-xs font-semibold">P(A) + P(B) − P(A ∩ B)</span>
+                                    </td>
+                                    <td class="py-3 px-2 text-right text-blue-900 font-extrabold">36/56 (64.29%)</td>
+                                    <td id="tblLaw" class="py-3 pl-2 text-right text-blue-900 font-black">—</td>
+                                </tr>
+                                <tr class="bg-emerald-50">
+                                    <td class="py-3 pr-2 text-emerald-900 font-extrabold">
+                                        互補法驗證<br>
+                                        <span class="text-xs font-semibold">1 − P(兩者皆無)</span>
+                                    </td>
+                                    <td class="py-3 px-2 text-right text-emerald-900 font-extrabold">1 − 20/56 (64.29%)</td>
+                                    <td id="tblComp" class="py-3 pl-2 text-right text-emerald-900 font-black">—</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- ==================== JavaScript 核心邏輯 ==================== -->
+    <script>
+        // ==========================================
+        // 共用數學輔助函數
+        // ==========================================
+        function gcd(a, b) {
+            a = Math.abs(Math.round(a));
+            b = Math.abs(Math.round(b));
+            while (b !== 0) {
+                let t = b;
+                b = a % b;
+                a = t;
+            }
+            return a || 1;
+        }
+
+        // 生成乾淨的 HTML 分數標籤
+        function htmlFrac(num, den, colorClass = '') {
+            return `<span class="frac ${colorClass}"><span class="num">${num}</span><span class="den">${den}</span></span>`;
+        }
+
+        // 簡化分數並回傳 HTML 字串（若與原分數不同則一併顯示約簡結果）
+        function simplifiedFracHTML(num, den, colorClass = '') {
+            if (den === 0) return '—';
+            if (num === 0) return `<span class="font-black ${colorClass}">0</span>`;
+            const g = gcd(num, den);
+            const sNum = num / g;
+            const sDen = den / g;
+            if (sDen === 1) {
+                return `<span class="font-black ${colorClass}">${sNum}</span>`;
+            }
+            return htmlFrac(sNum, sDen, colorClass);
+        }
+
+        // ==========================================
+        // 分頁切換控制
+        // ==========================================
+        function switchTab(tabNum) {
+            const tab1 = document.getElementById('tab1');
+            const tab2 = document.getElementById('tab2');
+            const btn1 = document.getElementById('tabBtn1');
+            const btn2 = document.getElementById('tabBtn2');
+
+            if (tabNum === 1) {
+                tab1.classList.remove('hidden');
+                tab2.classList.add('hidden');
+                btn1.className = 'flex-1 md:flex-none px-5 py-2.5 rounded-lg text-sm sm:text-base font-bold transition-all bg-blue-600 text-white shadow-md';
+                btn2.className = 'flex-1 md:flex-none px-5 py-2.5 rounded-lg text-sm sm:text-base font-bold transition-all text-slate-300 hover:text-white hover:bg-slate-700';
+            } else {
+                tab1.classList.add('hidden');
+                tab2.classList.remove('hidden');
+                btn2.className = 'flex-1 md:flex-none px-5 py-2.5 rounded-lg text-sm sm:text-base font-bold transition-all bg-blue-600 text-white shadow-md';
+                btn1.className = 'flex-1 md:flex-none px-5 py-2.5 rounded-lg text-sm sm:text-base font-bold transition-all text-slate-300 hover:text-white hover:bg-slate-700';
+                // 切換至分頁二時重新計算 Canvas 寬高並重繪
+                setTimeout(() => {
+                    resizeCanvas();
+                    drawChart();
+                }, 30);
+            }
+        }
+
+        // ==========================================
+        // 分頁一：動態溫氏圖狀態與邏輯
+        // ==========================================
+        const presets = {
+            1: {
+                nS: 2, nE: 1, nF: 1, nInter: 0,
+                labelE: 'E：擲得正面(公)', labelF: 'F：擲得反面(字)',
+                desc: '預設 1（互斥｜引入）：三師兄拋硬幣，公與字不可能同時發生',
+                defaultWrongSum: false
+            },
+            2: {
+                nS: 120, nE: 20, nF: 60, nInter: 0,
+                labelE: 'E₁：恰有 3 位師兄弟', labelF: 'E₂：恰有 2 位師兄弟',
+                desc: '預設 2（互斥｜★ 基礎題）：10 人抽 3 人，n(S) = C(10,3) = 120',
+                defaultWrongSum: false
+            },
+            3: {
+                nS: 10, nE: 6, nF: 5, nInter: 3,
+                labelE: 'E：師兄弟 (6人)', labelF: 'F：擅長射門 (5人)',
+                desc: '預設 3（非互斥｜預習題 2 陷阱）：10 名球員中，3 位師兄弟同時擅長射門',
+                defaultWrongSum: true // 預設開啟錯誤加總以突顯 6+5=11 > 10 陷阱
+            },
+            4: {
+                nS: 56, nE: 21, nF: 21, nInter: 6,
+                labelE: 'A：包含阿星', labelF: 'B：包含三師兄',
+                desc: '預設 4（非互斥｜★★ 核心題）：8 人抽 3 人，n(S) = C(8,3) = 56',
+                defaultWrongSum: false
+            },
+            5: {
+                nS: 20, nE: 5, nF: 3, nInter: 1,
+                labelE: 'X：4 的倍數', labelF: 'Y：6 的倍數',
+                desc: '預設 5（非互斥｜Exit Ticket）：1 至 20 抽一數，重疊數為 12',
+                defaultWrongSum: false
+            }
+        };
+
+        let vennState = {
+            nS: 56, nE: 21, nF: 21, nInter: 6,
+            labelE: 'A：包含阿星', labelF: 'B：包含三師兄',
+            showWrongSum: false,
+            activePreset: 4
+        };
+
+        function applyPreset(id) {
+            const p = presets[id];
+            vennState.nS = p.nS;
+            vennState.nE = p.nE;
+            vennState.nF = p.nF;
+            vennState.nInter = p.nInter;
+            vennState.labelE = p.labelE;
+            vennState.labelF = p.labelF;
+            vennState.showWrongSum = p.defaultWrongSum;
+            vennState.activePreset = id;
+
+            document.getElementById('presetDesc').textContent = p.desc;
+            document.getElementById('wrongSumToggle').checked = p.defaultWrongSum;
+
+            // 更新預設按鈕選中樣式
+            for (let i = 1; i <= 5; i++) {
+                const btn = document.getElementById('presetBtn' + i);
+                if (i === id) {
+                    btn.classList.add('border-blue-600', 'bg-blue-50', 'ring-2', 'ring-blue-200');
+                    btn.classList.remove('border-slate-200');
+                } else {
+                    btn.classList.remove('border-blue-600', 'bg-blue-50', 'ring-2', 'ring-blue-200');
+                    btn.classList.add('border-slate-200');
+                }
+            }
+
+            syncSlidersFromState();
+            renderVenn();
+        }
+
+        function syncSlidersFromState() {
+            const sS = document.getElementById('sliderS');
+            const sE = document.getElementById('sliderE');
+            const sF = document.getElementById('sliderF');
+            const sI = document.getElementById('sliderInter');
+
+            sS.value = vennState.nS;
+            sE.max = vennState.nS;
+            sE.value = vennState.nE;
+            sF.max = vennState.nS;
+            sF.value = vennState.nF;
+
+            const minInter = Math.max(0, vennState.nE + vennState.nF - vennState.nS);
+            const maxInter = Math.min(vennState.nE, vennState.nF);
+            sI.min = minInter;
+            sI.max = maxInter;
+            sI.value = vennState.nInter;
+
+            document.getElementById('sliderValS').textContent = vennState.nS;
+            document.getElementById('sliderValE').textContent = vennState.nE;
+            document.getElementById('sliderValF').textContent = vennState.nF;
+            document.getElementById('sliderValInter').textContent = vennState.nInter;
+        }
+
+        function onSliderChange(which) {
+            vennState.activePreset = 0;
+            document.getElementById('presetDesc').textContent = '自訂模式：自由微調參數觀察互斥與非互斥轉換';
+
+            let nS = parseInt(document.getElementById('sliderS').value, 10);
+            let nE = parseInt(document.getElementById('sliderE').value, 10);
+            let nF = parseInt(document.getElementById('sliderF').value, 10);
+            let nI = parseInt(document.getElementById('sliderInter').value, 10);
+
+            if (which === 'S') {
+                if (nE > nS) nE = nS;
+                if (nF > nS) nF = nS;
+            }
+
+            // 確保數學合法性：max(0, nE + nF - nS) <= nI <= min(nE, nF)
+            const minI = Math.max(0, nE + nF - nS);
+            const maxI = Math.min(nE, nF);
+            if (nI < minI) nI = minI;
+            if (nI > maxI) nI = maxI;
+
+            vennState.nS = nS;
+            vennState.nE = nE;
+            vennState.nF = nF;
+            vennState.nInter = nI;
+            vennState.labelE = '事件 E';
+            vennState.labelF = '事件 F';
+
+            syncSlidersFromState();
+            renderVenn();
+        }
+
+        function toggleWrongSum() {
+            vennState.showWrongSum = document.getElementById('wrongSumToggle').checked;
+            renderVenn();
+        }
+
+        function deductOverlapAction() {
+            vennState.showWrongSum = false;
+            document.getElementById('wrongSumToggle').checked = false;
+            renderVenn();
+        }
+
+        function renderVenn() {
+            const { nS, nE, nF, nInter, labelE, labelF, showWrongSum } = vennState;
+            const onlyE = nE - nInter;
+            const onlyF = nF - nInter;
+            const union = nE + nF - nInter;
+            const outside = nS - union;
+            const isMutuallyExclusive = (nInter === 0);
+
+            // 1. 更新互斥 / 非互斥徽章
+            const badge = document.getElementById('eventTypeBadge');
+            if (isMutuallyExclusive) {
+                badge.textContent = '互斥事件：E ∩ F = ∅';
+                badge.className = 'px-3.5 py-1 rounded-full text-sm font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300';
+            } else {
+                badge.textContent = '非互斥事件：E ∩ F ≠ ∅';
+                badge.className = 'px-3.5 py-1 rounded-full text-sm font-extrabold bg-purple-100 text-purple-800 border border-purple-300';
+            }
+
+            // 2. 更新 SVG 圓形位置與文字（平滑分離或重疊）
+            const cE = document.getElementById('circleE');
+            const cClipE = document.getElementById('clipCircleE');
+            const cF = document.getElementById('circleF');
+            const cInter = document.getElementById('circleInter');
+
+            const valOnlyE = document.getElementById('valOnlyE');
+            const subOnlyE = document.getElementById('subOnlyE');
+            const valOnlyF = document.getElementById('valOnlyF');
+            const subOnlyF = document.getElementById('subOnlyF');
+            const valInter = document.getElementById('valInter');
+            const subInter = document.getElementById('subInter');
+
+            document.getElementById('svgNS').textContent = `n(S) = ${nS}`;
+            document.getElementById('labelEText').textContent = labelE;
+            document.getElementById('labelFText').textContent = labelF;
+            document.getElementById('valOutside').textContent = `外部：${outside}`;
+
+            if (isMutuallyExclusive) {
+                // 兩圓分離
+                cE.setAttribute('cx', 190); cE.setAttribute('r', 105);
+                cClipE.setAttribute('cx', 190); cClipE.setAttribute('r', 105);
+                cF.setAttribute('cx', 450); cF.setAttribute('r', 105);
+                cInter.setAttribute('cx', 450); cInter.setAttribute('r', 105);
+
+                document.getElementById('labelEText').setAttribute('x', 190);
+                document.getElementById('labelFText').setAttribute('x', 450);
+
+                valOnlyE.setAttribute('x', 190); valOnlyE.textContent = onlyE;
+                subOnlyE.setAttribute('x', 190); subOnlyE.textContent = `n(E) = ${nE}`;
+                valOnlyF.setAttribute('x', 450); valOnlyF.textContent = onlyF;
+                subOnlyF.setAttribute('x', 450); subOnlyF.textContent = `n(F) = ${nF}`;
+
+                valInter.style.opacity = '0';
+                subInter.style.opacity = '0';
+            } else {
+                // 兩圓重疊
+                cE.setAttribute('cx', 245); cE.setAttribute('r', 115);
+                cClipE.setAttribute('cx', 245); cClipE.setAttribute('r', 115);
+                cF.setAttribute('cx', 395); cF.setAttribute('r', 115);
+                cInter.setAttribute('cx', 395); cInter.setAttribute('r', 115);
+
+                document.getElementById('labelEText').setAttribute('x', 200);
+                document.getElementById('labelFText').setAttribute('x', 440);
+
+                valOnlyE.setAttribute('x', 195); valOnlyE.textContent = onlyE;
+                subOnlyE.setAttribute('x', 195); subOnlyE.textContent = '只屬 E';
+                valOnlyF.setAttribute('x', 445); valOnlyF.textContent = onlyF;
+                subOnlyF.setAttribute('x', 445); subOnlyF.textContent = '只屬 F';
+
+                valInter.setAttribute('x', 320); valInter.textContent = nInter; valInter.style.opacity = '1';
+                subInter.setAttribute('x', 320); subInter.style.opacity = '1';
+            }
+
+            // 3. 檢查是否顯示錯誤警告橫幅
+            const trapBanner = document.getElementById('trapBanner');
+            const rawSum = nE + nF;
+            if (showWrongSum && !isMutuallyExclusive) {
+                trapBanner.classList.remove('hidden');
+                if (rawSum > nS) {
+                    document.getElementById('trapTitle').textContent = `嚴重謬誤：直接相加得出 ${rawSum} > ${nS}，概率 P = ${rawSum}/${nS} > 1！`;
+                    document.getElementById('trapText').textContent = `違反概率基本性質 (0 ≤ P ≤ 1)！因為重疊的 ${nInter} 個結果被重複計算了兩次。`;
+                } else {
+                    document.getElementById('trapTitle').textContent = `迷思警告：未扣除重疊區域 n(E ∩ F) = ${nInter}！`;
+                    document.getElementById('trapText').textContent = `直接相加得出 ${rawSum}，比正確答案 ${union} 多計了 ${nInter} 次。`;
+                }
+            } else {
+                trapBanner.classList.add('hidden');
+            }
+
+            // 4. 更新左欄（計數／排列組合公式）
+            const leftBox = document.getElementById('leftFormulaBox');
+            if (isMutuallyExclusive) {
+                leftBox.innerHTML = `
+                    <div class="text-sm font-bold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-lg inline-block">
+                        互斥事件：n(E ∩ F) = 0，直接相加
+                    </div>
+                    <div class="text-slate-700">n(E ∪ F) = n(E) + n(F)</div>
+                    <div class="text-2xl sm:text-3xl font-black text-slate-900">
+                        n(E ∪ F) = <span class="text-blue-700">${nE}</span> + <span class="text-amber-600">${nF}</span> = <span class="text-emerald-700 underline decoration-4">${union}</span>
+                    </div>
+                `;
+            } else if (showWrongSum) {
+                leftBox.innerHTML = `
+                    <div class="text-sm font-bold text-rose-700 bg-rose-50 px-3 py-1.5 rounded-lg inline-block">
+                        ❌ 錯誤示範：忘記減去重疊 n(E ∩ F)
+                    </div>
+                    <div class="text-rose-700 line-through decoration-2">n(E) + n(F) = ${nE} + ${nF} = ${rawSum}</div>
+                    <div class="text-base text-rose-600 font-bold">
+                        ${rawSum > nS ? `⚠️ ${rawSum} 大於總數 ${nS}，明顯不合理！` : `⚠️ 重疊的 ${nInter} 被重複點算了兩次！`}
+                    </div>
+                `;
+            } else {
+                leftBox.innerHTML = `
+                    <div class="text-sm font-bold text-purple-700 bg-purple-50 px-3 py-1.5 rounded-lg inline-block">
+                        非互斥事件：必須減去重疊部分
+                    </div>
+                    <div class="text-slate-700">n(E ∪ F) = n(E) + n(F) − n(E ∩ F)</div>
+                    <div class="text-2xl sm:text-3xl font-black text-slate-900">
+                        n(E ∪ F) = <span class="text-blue-700">${nE}</span> + <span class="text-amber-600">${nF}</span> − <span class="text-purple-700">${nInter}</span> = <span class="text-blue-800 underline decoration-4">${union}</span>
+                    </div>
+                `;
+            }
+
+            // 5. 更新右欄（概率加法定律）
+            const rightBox = document.getElementById('rightFormulaBox');
+            const probVal = union / nS;
+            const probPct = (probVal * 100).toFixed(2) + '%';
+            const probDec = probVal.toFixed(4);
+
+            if (isMutuallyExclusive) {
+                rightBox.innerHTML = `
+                    <div class="text-sm font-bold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-lg inline-block">
+                        互斥事件加法定律：P(E ∪ F) = P(E) + P(F)
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1 text-xl sm:text-2xl">
+                        <span>P(E ∪ F) =</span>
+                        ${htmlFrac(nE, nS, 'text-blue-700')}
+                        <span>+</span>
+                        ${htmlFrac(nF, nS, 'text-amber-600')}
+                        <span>=</span>
+                        ${htmlFrac(union, nS, 'text-slate-800')}
+                        <span>=</span>
+                        ${simplifiedFracHTML(union, nS, 'text-emerald-700 text-2xl sm:text-3xl')}
+                    </div>
+                    <div class="text-sm sm:text-base text-slate-600 font-bold">
+                        小數：${probDec}　｜　百分數：<span class="text-emerald-700 font-extrabold">${probPct}</span>
+                    </div>
+                `;
+            } else if (showWrongSum) {
+                const wrongProb = rawSum / nS;
+                rightBox.innerHTML = `
+                    <div class="text-sm font-bold text-rose-700 bg-rose-50 px-3 py-1.5 rounded-lg inline-block">
+                        ❌ 錯誤示範：直接相加 P(E) + P(F)
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1 text-xl sm:text-2xl text-rose-700">
+                        <span>錯誤結果 =</span>
+                        ${htmlFrac(nE, nS)}
+                        <span>+</span>
+                        ${htmlFrac(nF, nS)}
+                        <span>=</span>
+                        ${htmlFrac(rawSum, nS, 'text-rose-800')}
+                        <span>= ${(wrongProb * 100).toFixed(1)}%</span>
+                    </div>
+                    <div class="text-sm sm:text-base text-rose-600 font-extrabold">
+                        ${rawSum > nS ? '🚨 概率大於 1（超過 100%），違反 0 ≤ P(E) ≤ 1！' : '🚨 未扣除重疊概率 P(E ∩ F)，答案偏高！'}
+                    </div>
+                `;
+            } else {
+                rightBox.innerHTML = `
+                    <div class="text-sm font-bold text-blue-700 bg-blue-50 px-3 py-1.5 rounded-lg inline-block">
+                        概率加法定律：P(E ∪ F) = P(E) + P(F) − P(E ∩ F)
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1 text-xl sm:text-2xl">
+                        <span>P(E ∪ F) =</span>
+                        ${htmlFrac(nE, nS, 'text-blue-700')}
+                        <span>+</span>
+                        ${htmlFrac(nF, nS, 'text-amber-600')}
+                        <span>−</span>
+                        ${htmlFrac(nInter, nS, 'text-purple-700')}
+                        <span>=</span>
+                        ${htmlFrac(union, nS, 'text-slate-700')}
+                        <span>=</span>
+                        ${simplifiedFracHTML(union, nS, 'text-blue-800 text-2xl sm:text-3xl')}
+                    </div>
+                    <div class="text-sm sm:text-base text-slate-600 font-bold">
+                        小數：${probDec}　｜　百分數：<span class="text-blue-700 font-extrabold">${probPct}</span>
+                    </div>
+                `;
+            }
+        }
+
+        // ==========================================
+        // 分頁二：少林足球 10,000 次隨機抽隊模擬器
+        // ==========================================
+        const players = [
+            { id: 0, name: '阿星', role: '大力金剛腿', emoji: '⭐', tag: '事件 A', isA: true, isB: false, type: '師兄弟' },
+            { id: 1, name: '大師兄', role: '鐵頭功', emoji: '🥋', tag: '', isA: false, isB: false, type: '師兄弟' },
+            { id: 2, name: '二師兄', role: '旋風地堂腿', emoji: '🌪️', tag: '', isA: false, isB: false, type: '師兄弟' },
+            { id: 3, name: '三師兄', role: '金鐘罩鐵布衫', emoji: '🛡️', tag: '事件 B', isA: false, isB: true, type: '師兄弟' },
+            { id: 4, name: '四師兄', role: '鬼影擒拿手', emoji: '🧤', tag: '', isA: false, isB: false, type: '師兄弟' },
+            { id: 5, name: '六師弟', role: '輕功水上飄', emoji: '🪶', tag: '', isA: false, isB: false, type: '師兄弟' },
+            { id: 6, name: '醬爆', role: '後備球員', emoji: '🎵', tag: '', isA: false, isB: false, type: '後備' },
+            { id: 7, name: '阿梅', role: '太極饅頭後備', emoji: '🥟', tag: '', isA: false, isB: false, type: '後備' }
+        ];
+
+        const THEORETICAL_PROB = 36 / 56; // 9/14 ≈ 0.642857
+
+        let simState = {
+            total: 0,
+            onlyA: 0,
+            onlyB: 0,
+            bothAB: 0,
+            neither: 0,
+            lastPicked: [],
+            history: [] // 儲存 { n, p } 供折線圖繪製
+        };
+
+        // 初始化 8 張球員卡
+        function initPlayersGrid() {
+            const grid = document.getElementById('playersGrid');
+            grid.innerHTML = players.map(p => {
+                let tagHTML = '';
+                if (p.isA) tagHTML = `<span class="absolute -top-2 -right-2 px-2 py-0.5 text-xs font-extrabold rounded-full bg-blue-600 text-white shadow">事件 A</span>`;
+                if (p.isB) tagHTML = `<span class="absolute -top-2 -right-2 px-2 py-0.5 text-xs font-extrabold rounded-full bg-amber-500 text-white shadow">事件 B</span>`;
+
+                return `
+                    <div id="playerCard${p.id}" class="relative rounded-xl border-2 border-slate-200 bg-slate-50 p-3 text-center transition-all duration-200">
+                        ${tagHTML}
+                        <div class="text-3xl mb-1">${p.emoji}</div>
+                        <div class="font-extrabold text-slate-900 text-base">${p.name}</div>
+                        <div class="text-xs text-slate-500 font-semibold truncate">${p.role}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 隨機抽出 3 個不重複索引 (0..7)
+        function drawThreeIndices() {
+            const arr = [0, 1, 2, 3, 4, 5, 6, 7];
+            for (let i = 0; i < 3; i++) {
+                const j = i + Math.floor(Math.random() * (8 - i));
+                const temp = arr[i];
+                arr[i] = arr[j];
+                arr[j] = temp;
+            }
+            return [arr[0], arr[1], arr[2]];
+        }
+
+        // 執行 N 次模擬
+        function runSimulation(times) {
+            let lastDraw = [];
+            // 決定歷史紀錄取樣間隔，確保 10,000 次繪圖依然極速流暢
+            const step = times >= 1000 ? Math.max(1, Math.floor(times / 120)) : (times >= 100 ? 2 : 1);
+
+            for (let i = 1; i <= times; i++) {
+                const picked = drawThreeIndices();
+                const hasA = picked.includes(0);
+                const hasB = picked.includes(3);
+
+                simState.total++;
+                if (hasA && hasB) simState.bothAB++;
+                else if (hasA) simState.onlyA++;
+                else if (hasB) simState.onlyB++;
+                else simState.neither++;
+
+                if (i === times) lastDraw = picked;
+
+                if (i % step === 0 || i === times) {
+                    const success = simState.onlyA + simState.onlyB + simState.bothAB;
+                    simState.history.push({ n: simState.total, p: success / simState.total });
+                }
+            }
+
+            // 若歷史點過多則壓縮以保持 Canvas 60fps
+            if (simState.history.length > 400) {
+                const compressed = [];
+                const stride = Math.ceil(simState.history.length / 300);
+                for (let k = 0; k < simState.history.length; k += stride) {
+                    compressed.push(simState.history[k]);
+                }
+                if (compressed[compressed.length - 1] !== simState.history[simState.history.length - 1]) {
+                    compressed.push(simState.history[simState.history.length - 1]);
+                }
+                simState.history = compressed;
+            }
+
+            simState.lastPicked = lastDraw;
+            updateSimUI();
+            drawChart();
+        }
+
+        function resetSimulation() {
+            simState = {
+                total: 0, onlyA: 0, onlyB: 0, bothAB: 0, neither: 0,
+                lastPicked: [], history: []
+            };
+            updateSimUI();
+            drawChart();
+        }
+
+        function updateSimUI() {
+            // 1. 更新球員卡片高亮
+            players.forEach(p => {
+                const card = document.getElementById('playerCard' + p.id);
+                const isPicked = simState.lastPicked.includes(p.id);
+                card.classList.remove('player-picked', 'border-blue-600', 'bg-blue-50', 'border-amber-500', 'bg-amber-50', 'border-emerald-500', 'bg-emerald-50', 'border-slate-200', 'bg-slate-50', 'opacity-50');
+
+                if (simState.lastPicked.length === 0) {
+                    card.classList.add('border-slate-200', 'bg-slate-50');
+                } else if (isPicked) {
+                    if (p.isA) card.classList.add('player-picked', 'border-blue-600', 'bg-blue-50');
+                    else if (p.isB) card.classList.add('player-picked', 'border-amber-500', 'bg-amber-50');
+                    else card.classList.add('player-picked', 'border-emerald-500', 'bg-emerald-50');
+                } else {
+                    card.classList.add('border-slate-200', 'bg-slate-50', 'opacity-50');
+                }
+            });
+
+            // 2. 更新最新一次抽籤結果徽章
+            const badge = document.getElementById('lastDrawBadge');
+            if (simState.lastPicked.length === 0) {
+                badge.textContent = '尚未開始抽籤，請按「抽 1 次」或批量模擬';
+                badge.className = 'px-4 py-1.5 rounded-full text-sm sm:text-base font-extrabold bg-slate-100 text-slate-600 border border-slate-200';
+            } else {
+                const hasA = simState.lastPicked.includes(0);
+                const hasB = simState.lastPicked.includes(3);
+                const names = simState.lastPicked.map(id => players[id].name).join('、');
+
+                if (hasA && hasB) {
+                    badge.textContent = `最新結果（${names}）：🟣 同時含阿星與三師兄（重疊 A ∩ B！）`;
+                    badge.className = 'px-4 py-1.5 rounded-full text-sm sm:text-base font-extrabold bg-purple-100 text-purple-900 border-2 border-purple-400';
+                } else if (hasA) {
+                    badge.textContent = `最新結果（${names}）：🔵 只含阿星（成功）`;
+                    badge.className = 'px-4 py-1.5 rounded-full text-sm sm:text-base font-extrabold bg-blue-100 text-blue-900 border-2 border-blue-400';
+                } else if (hasB) {
+                    badge.textContent = `最新結果（${names}）：🟠 只含三師兄（成功）`;
+                    badge.className = 'px-4 py-1.5 rounded-full text-sm sm:text-base font-extrabold bg-amber-100 text-amber-900 border-2 border-amber-400';
+                } else {
+                    badge.textContent = `最新結果（${names}）：⚪ 兩者皆無（互補事件）`;
+                    badge.className = 'px-4 py-1.5 rounded-full text-sm sm:text-base font-extrabold bg-slate-200 text-slate-800 border-2 border-slate-400';
+                }
+            }
+
+            // 3. 更新數據儀表板與細項表
+            const total = simState.total;
+            const success = simState.onlyA + simState.onlyB + simState.bothAB;
+
+            document.getElementById('statTotal').textContent = total.toLocaleString();
+            document.getElementById('statSuccess').textContent = success.toLocaleString();
+
+            if (total === 0) {
+                document.getElementById('statExpProb').textContent = '—';
+                document.getElementById('statExpPct').textContent = '0.00%';
+                document.getElementById('statError').textContent = '目前誤差：—';
+                document.getElementById('tblPA').textContent = '—';
+                document.getElementById('tblPB').textContent = '—';
+                document.getElementById('tblPAB').textContent = '—';
+                document.getElementById('tblLaw').textContent = '—';
+                document.getElementById('tblComp').textContent = '—';
+                return;
+            }
+
+            const expP = success / total;
+            const diffPct = ((expP - THEORETICAL_PROB) * 100);
+            const sign = diffPct >= 0 ? '+' : '';
+
+            document.getElementById('statExpProb').textContent = expP.toFixed(4);
+            document.getElementById('statExpPct').textContent = (expP * 100).toFixed(2) + '%';
+            document.getElementById('statError').textContent = `目前誤差：${sign}${diffPct.toFixed(2)}%`;
+
+            const pA = (simState.onlyA + simState.bothAB) / total;
+            const pB = (simState.onlyB + simState.bothAB) / total;
+            const pAB = simState.bothAB / total;
+            const pLaw = pA + pB - pAB;
+            const pComp = 1 - (simState.neither / total);
+
+            document.getElementById('tblPA').textContent = `${(pA * 100).toFixed(2)}%`;
+            document.getElementById('tblPB').textContent = `${(pB * 100).toFixed(2)}%`;
+            document.getElementById('tblPAB').textContent = `${(pAB * 100).toFixed(2)}%`;
+            document.getElementById('tblLaw').textContent = `${(pLaw * 100).toFixed(2)}%`;
+            document.getElementById('tblComp').textContent = `${(pComp * 100).toFixed(2)}%`;
+        }
+
+        // ==========================================
+        // 原生 HTML5 Canvas 收斂折線圖
+        // ==========================================
+        const canvas = document.getElementById('convergenceCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function resizeCanvas() {
+            const parent = canvas.parentElement;
+            if (!parent || parent.clientWidth === 0) return;
+            const dpr = window.devicePixelRatio || 1;
+            const w = parent.clientWidth - 16;
+            const h = Math.max(260, parent.clientHeight - 16);
+            canvas.width = w * dpr;
+            canvas.height = h * dpr;
+            canvas.style.width = w + 'px';
+            canvas.style.height = h + 'px';
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        function drawChart() {
+            const w = parseFloat(canvas.style.width) || 500;
+            const h = parseFloat(canvas.style.height) || 260;
+            ctx.clearRect(0, 0, w, h);
+
+            const padL = 52, padR = 20, padT = 20, padB = 34;
+            const plotW = w - padL - padR;
+            const plotH = h - padT - padB;
+
+            // 繪製水平格線與 Y 軸 (0% - 100%)
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1;
+            ctx.fillStyle = '#64748b';
+            ctx.font = 'bold 12px sans-serif';
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+
+            for (let i = 0; i <= 5; i++) {
+                const pct = i * 20;
+                const y = padT + plotH - (pct / 100) * plotH;
+                ctx.beginPath();
+                ctx.moveTo(padL, y);
+                ctx.lineTo(padL + plotW, y);
+                ctx.stroke();
+                ctx.fillText(pct + '%', padL - 8, y);
+            }
+
+            // 繪製座標軸
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(padL, padT);
+            ctx.lineTo(padL, padT + plotH);
+            ctx.lineTo(padL + plotW, padT + plotH);
+            ctx.stroke();
+
+            // 繪製紅色虛線：理論概率 9/14 ≈ 64.29%
+            const theoY = padT + plotH - THEORETICAL_PROB * plotH;
+            ctx.save();
+            ctx.strokeStyle = '#e11d48';
+            ctx.lineWidth = 2.5;
+            ctx.setLineDash([7, 5]);
+            ctx.beginPath();
+            ctx.moveTo(padL, theoY);
+            ctx.lineTo(padL + plotW, theoY);
+            ctx.stroke();
+            ctx.restore();
+
+            // 標示理論值文字
+            ctx.fillStyle = '#e11d48';
+            ctx.font = 'bold 12px sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText('理論值 9/14 (64.29%)', padL + 8, theoY - 10);
+
+            // 若尚未模擬，顯示提示文字
+            if (simState.history.length === 0) {
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = 'bold 15px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('按下上方按鈕開始模擬，觀察藍線如何收斂貼近紅線', padL + plotW / 2, padT + plotH / 2 + 20);
+                return;
+            }
+
+            // 繪製藍色實線：實驗概率軌跡
+            const maxN = Math.max(10, simState.total);
+            ctx.strokeStyle = '#2563eb';
+            ctx.lineWidth = 2.8;
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+
+            simState.history.forEach((pt, idx) => {
+                const x = padL + (pt.n / maxN) * plotW;
+                const y = padT + plotH - pt.p * plotH;
+                if (idx === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+
+            // 標示最後一個數據點
+            const lastPt = simState.history[simState.history.length - 1];
+            const lastX = padL + (lastPt.n / maxN) * plotW;
+            const lastY = padT + plotH - lastPt.p * plotH;
+            ctx.fillStyle = '#1d4ed8';
+            ctx.beginPath();
+            ctx.arc(lastX, lastY, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // X 軸刻度標籤
+            ctx.fillStyle = '#475569';
+            ctx.font = 'bold 12px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            ctx.fillText('0', padL, padT + plotH + 8);
+            ctx.fillText(Math.round(maxN / 2).toLocaleString() + ' 次', padL + plotW / 2, padT + plotH + 8);
+            ctx.textAlign = 'right';
+            ctx.fillText(maxN.toLocaleString() + ' 次', padL + plotW, padT + plotH + 8);
+        }
+
+        // 監聽視窗縮放以保持 Canvas 清晰
+        window.addEventListener('resize', () => {
+            if (!document.getElementById('tab2').classList.contains('hidden')) {
+                resizeCanvas();
+                drawChart();
+            }
+        });
+
+        // 頁面載入初始化
+        window.onload = function () {
+            applyPreset(4); // 預設載入 ★★ 核心題（8人抽3人）
+            initPlayersGrid();
+            updateSimUI();
+        };
+    </script>
+</body>
+</html>
